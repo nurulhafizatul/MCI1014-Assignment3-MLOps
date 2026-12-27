@@ -1,15 +1,99 @@
+# MCI1014 Assignment 3: MLOps
 
-# MCI1014-Assignment3-MLOps
+## Student Budget Categoriser
 
-## 1. Project Overview
+### 1. Project Overview
 
-This project develops a minimum viable MLOps package for a Student Budget Categoriser.
+This project develops and evaluates a machine learning model to categorise student budget transactions based on their descriptions.
 
-The application uses machine learning to predict the category of a student's transaction based on its description.
+The system uses a text classification approach to predict five categories:
 
-The project compares a simple baseline model with a Multinomial Naive Bayes candidate model.
+- Education
+- Entertainment
+- Food
+- Groceries
+- Transport
 
-## 2. Project Structure
+The project focuses on model evaluation, reproducibility, automated testing, model packaging, and responsible machine learning practices.
+
+### 2. Dataset
+
+The project uses the controlled dataset developed in Assignment 2.
+
+- Dataset: `data/controlled_dataset.csv`
+- Dataset release: Assignment 2 controlled dataset v1.0.0
+- Total records: 30
+- Number of categories: 5
+- Records per category: 6
+- Random state: 42
+
+### 3. Models
+
+Two models are compared:
+
+| Model | Description |
+|---|---|
+| Baseline | DummyClassifier using most frequent strategy |
+| Candidate | Multinomial Naive Bayes with CountVectorizer |
+
+The experiment uses 5-fold Stratified Cross-Validation.
+
+### 4. Evaluation Results
+
+Macro F1 is used as the primary evaluation metric. Recall for the critical class, Groceries, is also monitored.
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Macro F1 | 0.0571 | 0.3907 |
+| Groceries Recall | 0.0000 | 0.0000 |
+
+The candidate model achieved a higher Macro F1 score than the baseline. However, it failed the minimum critical-class recall requirement.
+
+### 5. Quality Gate Decision
+
+The project uses the following minimum thresholds:
+
+- Macro F1: 0.30
+- Groceries Recall: 0.50
+- Candidate Macro F1 must be higher than baseline.
+
+**Final decision: REJECTED**
+
+The candidate model failed the critical-class recall requirement. Therefore, it is not approved for deployment.
+
+This decision demonstrates that a model should not be accepted based only on its overall performance when an important class has poor prediction performance.
+
+### 6. Model Packaging
+
+The packaging process generates:
+
+- `models/budget_categoriser_v1.joblib`
+- `artifacts/model_registry.json`
+- `artifacts/inference_contract.json`
+
+The model registry records the selection status, approval status, and SHA-256 checksum.
+
+The packaged model is an experimental artifact and is not approved for deployment.
+
+### 7. Automated Testing
+
+Automated tests are implemented using Pytest.
+
+The tests cover:
+
+1. Clean model loading.
+2. Input-output contract.
+3. Minimum model quality.
+4. Controlled quality gate failure.
+5. Invalid input handling.
+
+Run the tests using:
+
+```bash
+python -m pytest -v
+```
+
+### 8. Project Structure
 
 ```text
 MCI1014-Assignment3-MLOps/
@@ -30,8 +114,12 @@ MCI1014-Assignment3-MLOps/
 │   └── controlled_dataset.csv
 │
 ├── models/
+│   └── budget_categoriser_v1.joblib
 │
 ├── reports/
+│   ├── ai_use_declaration.md
+│   ├── model_card.md
+│   └── traceability.csv
 │
 ├── src/
 │   ├── evaluate.py
@@ -41,21 +129,11 @@ MCI1014-Assignment3-MLOps/
 ├── tests/
 │   └── test_model.py
 │
-└── requirements.txt
+├── requirements.txt
+└── README.md
 ```
 
-## 3. Development Environment
-
-The project uses:
-
-- Python 3.11
-- pandas
-- scikit-learn
-- joblib
-- pytest
-- GitHub Actions
-
-## 4. Installation
+### 9. How to Run the Project
 
 Install the required dependencies:
 
@@ -63,96 +141,64 @@ Install the required dependencies:
 pip install -r requirements.txt
 ```
 
-## 5. Model Evaluation
-
-Run the evaluation script:
+Run model evaluation:
 
 ```bash
 python src/evaluate.py
 ```
 
-This script compares the baseline and candidate models using cross-validation.
-
-The evaluation results are saved in:
-
-```text
-artifacts/evaluation_results.json
-```
-
-## 6. Model Packaging
-
-Run the packaging script:
+Package the model:
 
 ```bash
 python src/package_model.py
 ```
 
-The script saves the trained model and generates:
-
-- Model artifact
-- SHA-256 checksum
-- Inference contract
-- Model registry record
-
-## 7. Model Prediction
-
-Run the prediction script:
-
-```bash
-python src/predict.py
-```
-
-The model predicts a budget category from a transaction description.
-
-## 8. Automated Tests
-
-Run the automated tests:
+Run automated tests:
 
 ```bash
 python -m pytest -v
 ```
 
-The project includes four tests:
+Run a sample prediction:
 
-1. Clean model loading test
-2. Input-output contract test
-3. Minimum model quality test
-4. Controlled failure test
-
-## 9. Test Results
-
-The automated tests were executed successfully using GitHub Actions.
-
-Result:
-
-```text
-4 passed
+```bash
+python src/predict.py
 ```
 
-## 10. Model Selection and Approval
+### 10. GitHub Actions
 
-The candidate model achieved a higher Macro F1 score than the baseline model.
+The project uses GitHub Actions to automate:
 
-However, the candidate model recorded zero recall for the Groceries category during cross-validation.
+1. Python environment setup.
+2. Dependency installation.
+3. Model evaluation.
+4. Model packaging.
+5. Automated testing.
+6. Artifact upload.
 
-Therefore, the model is selected as a candidate package but is not approved for production integration.
+The workflow is located at:
 
-Human review is required before any budget category prediction is used for decision-making.
+`.github/workflows/evaluate.yml`
 
-## 11. Continuous Integration
+### 11. Responsible MLOps
 
-GitHub Actions automatically executes the following workflow when changes are pushed to the main branch:
+The model is intended for educational and experimental purposes only.
 
-1. Install dependencies
-2. Run model evaluation
-3. Package the candidate model
-4. Execute automated tests
-5. Upload model artifacts
+Its limitations include:
 
-## 12. Limitations
+- Small dataset size.
+- Limited transaction descriptions.
+- Poor recall for the Groceries category.
+- Possible incorrect predictions for unseen descriptions.
 
-The dataset contains only 30 controlled records.
+Human review is required before using any predicted category. The model must not be used to make automatic financial decisions.
 
-The model may not perform reliably on real-world student transaction descriptions.
+Further dataset improvement and model evaluation are required before deployment.
 
-Further data collection, testing and validation are required before deployment.
+### 12. Deployment Recommendation
+
+**Recommendation: NO-GO**
+
+The candidate model is not recommended for DevOps integration or real-world deployment at this stage because it failed the critical-class recall threshold.
+
+Further improvements and evaluation are required before reconsidering deployment.

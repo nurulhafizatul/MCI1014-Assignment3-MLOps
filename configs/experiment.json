@@ -1,0 +1,20 @@
+{
+  "random_state": 42,
+  "target_column": "category",
+  "text_column": "description",
+  "cross_validation": {
+    "method": "StratifiedKFold",
+    "n_splits": 5,
+    "shuffle": true
+  },
+  "baseline_model": {
+    "name": "DummyClassifier",
+    "strategy": "most_frequent"
+  },
+  "candidate_model": {
+    "name": "MultinomialNB",
+    "alpha": 1.0
+  },
+  "primary_metric": "f1_macro",
+  "additional_metric": "recall_per_class"
+}

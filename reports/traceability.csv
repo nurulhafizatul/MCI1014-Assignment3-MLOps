@@ -1,0 +1,3 @@
+
+experiment_name,model_version,dataset,dataset_release,training_records,random_state,cross_validation,folds,baseline_model,candidate_model,baseline_macro_f1,candidate_macro_f1,critical_class,critical_class_recall,minimum_critical_recall,selection_status,approval_status,evaluation_results,model_registry,model_checksum
+Student Budget Categoriser,1.0.0,controlled_dataset.csv,Assignment 2 controlled dataset v1.0.0,30,42,StratifiedKFold,5,DummyClassifier,MultinomialNB,0.0571,0.3907,Groceries,0.0000,0.5000,REJECTED,NOT_APPROVED,artifacts/evaluation_results.json,artifacts/model_registry.json,See model_registry.json

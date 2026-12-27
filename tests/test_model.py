@@ -1,4 +1,7 @@
 
+import json
+from pathlib import Path
+
 import pytest
 
 from src.predict import load_model, predict_category
@@ -29,11 +32,12 @@ def test_input_output_contract():
 
 # Test 3: Minimum model quality
 def test_minimum_model_quality():
-    from pathlib import Path
-    import json
 
     project_root = Path(__file__).resolve().parents[1]
-    results_path = project_root / "reports" / "evaluation_results.json"
+
+    results_path = (
+        project_root / "artifacts" / "evaluation_results.json"
+    )
 
     with open(results_path, "r", encoding="utf-8") as file:
         results = json.load(file)
@@ -47,6 +51,7 @@ def test_minimum_model_quality():
 
 # Test 4: Controlled failure
 def test_invalid_input_rejected():
+
     with pytest.raises(ValueError):
         predict_category("")
 

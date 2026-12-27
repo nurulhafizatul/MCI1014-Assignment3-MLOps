@@ -1,5 +1,10 @@
+
 {
   "random_state": 42,
+  "dataset": {
+    "file": "data/controlled_dataset.csv",
+    "release": "Assignment 2 controlled dataset v1.0.0"
+  },
   "target_column": "category",
   "text_column": "description",
   "cross_validation": {
@@ -16,5 +21,10 @@
     "alpha": 1.0
   },
   "primary_metric": "f1_macro",
-  "additional_metric": "recall_per_class"
+  "additional_metric": "recall_per_class",
+  "critical_class": "Groceries",
+  "minimum_quality": {
+    "macro_f1": 0.30,
+    "critical_class_recall": 0.50
+  }
 }

@@ -37,5 +37,6 @@ jobs:
           name: model-evaluation-and-packaging
           path: |
             models/
+            artifacts/
             reports/
           if-no-files-found: warn

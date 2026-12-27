@@ -16,8 +16,8 @@ from sklearn.pipeline import Pipeline
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-DATA_PATH = PROJECT_ROOT / "data" / "controlled_dataset.csv"
 CONFIG_PATH = PROJECT_ROOT / "configs" / "experiment.json"
+EVALUATION_PATH = PROJECT_ROOT / "artifacts" / "evaluation_results.json"
 
 MODEL_DIR = PROJECT_ROOT / "models"
 ARTIFACT_DIR = PROJECT_ROOT / "artifacts"
@@ -50,8 +50,44 @@ def main():
     with open(CONFIG_PATH, "r", encoding="utf-8") as file:
         config = json.load(file)
 
-    # Load dataset
-    df = pd.read_csv(DATA_PATH)
+    # Load evaluation results
+    with open(EVALUATION_PATH, "r", encoding="utf-8") as file:
+        evaluation = json.load(file)
+
+    # Read actual model selection decision
+    quality_gate = evaluation["quality_gate"]
+
+    if quality_gate["passed"]:
+        selection_status = "SELECTED"
+        approval_status = "PENDING_REVIEW"
+        approval_reason = (
+            "Candidate passed all defined quality gate criteria. "
+            "Further review is required before approval."
+        )
+    else:
+        selection_status = "REJECTED"
+        approval_status = "NOT_APPROVED"
+
+        failed_checks = []
+
+        if not quality_gate["macro_f1_passed"]:
+            failed_checks.append("minimum Macro F1")
+
+        if not quality_gate["critical_recall_passed"]:
+            failed_checks.append("minimum critical-class recall")
+
+        if not quality_gate["better_than_baseline"]:
+            failed_checks.append("better-than-baseline requirement")
+
+        approval_reason = (
+            "Candidate failed the following quality checks: "
+            + ", ".join(failed_checks)
+            + "."
+        )
+
+    # Load controlled dataset
+    data_path = PROJECT_ROOT / config["dataset"]["file"]
+    df = pd.read_csv(data_path)
 
     X = df[config["text_column"]].astype(str)
     y = df[config["target_column"]]
@@ -71,13 +107,13 @@ def main():
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Save model
+    # Save model artifact
     joblib.dump(model, MODEL_PATH)
 
-    # Calculate model checksum
+    # Calculate checksum
     checksum = calculate_checksum(MODEL_PATH)
 
-    # Inference contract
+    # Create inference contract
     contract = {
         "model_name": "Student Budget Categoriser",
         "model_version": "1.0.0",
@@ -92,13 +128,15 @@ def main():
             "data_type": "string",
             "allowed_values": sorted(y.unique().tolist())
         },
-        "invalid_input": "Reject empty or non-string description"
+        "invalid_input": (
+            "Reject empty or non-string description"
+        )
     }
 
     with open(CONTRACT_PATH, "w", encoding="utf-8") as file:
         json.dump(contract, file, indent=4)
 
-    # Model registry record
+    # Create model registry record
     registry = {
         "model_name": "Student Budget Categoriser",
         "model_version": "1.0.0",
@@ -106,17 +144,17 @@ def main():
         "framework": "scikit-learn",
         "model_file": "models/budget_categoriser_v1.joblib",
         "sha256": checksum,
-        "dataset": "controlled_dataset.csv",
+        "dataset": config["dataset"]["file"],
+        "dataset_release": config["dataset"]["release"],
         "training_records": len(df),
-        "selection_status": "SELECTED",
-        "approval_status": "NOT_APPROVED",
-        "approval_reason": (
-            "Candidate model achieved a higher Macro F1 than baseline, "
-            "but Groceries recall was 0.0 during cross-validation."
-        ),
+        "evaluation_run_id": evaluation["run_id"],
+        "selection_status": selection_status,
+        "approval_status": approval_status,
+        "approval_reason": approval_reason,
         "python_version": platform.python_version(),
         "scikit_learn_version": sklearn.__version__,
-        "inference_contract": "artifacts/inference_contract.json"
+        "inference_contract": "artifacts/inference_contract.json",
+        "evaluation_results": "artifacts/evaluation_results.json"
     }
 
     with open(REGISTRY_PATH, "w", encoding="utf-8") as file:
@@ -127,10 +165,11 @@ def main():
     print(f"SHA-256: {checksum}")
     print(f"Registry: {REGISTRY_PATH}")
     print(f"Contract: {CONTRACT_PATH}")
-    print("\nSelection status: SELECTED")
-    print("Approval status: NOT_APPROVED")
+
+    print("\nSelection status:", selection_status)
+    print("Approval status:", approval_status)
+    print("Approval reason:", approval_reason)
 
 
 if __name__ == "__main__":
     main()
-

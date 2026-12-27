@@ -23,15 +23,50 @@ from sklearn.pipeline import Pipeline
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-DATA_PATH = PROJECT_ROOT / "data" / "controlled_dataset.csv"
 CONFIG_PATH = PROJECT_ROOT / "configs" / "experiment.json"
 OUTPUT_PATH = PROJECT_ROOT / "artifacts" / "evaluation_results.json"
+
+
+def check_quality_gate(
+    candidate_macro_f1,
+    critical_recall,
+    baseline_macro_f1,
+    minimum_macro_f1,
+    minimum_critical_recall
+):
+    """Check whether the candidate model meets all quality requirements."""
+
+    macro_f1_passed = (
+        candidate_macro_f1 >= minimum_macro_f1
+    )
+
+    critical_recall_passed = (
+        critical_recall >= minimum_critical_recall
+    )
+
+    better_than_baseline = (
+        candidate_macro_f1 > baseline_macro_f1
+    )
+
+    passed = (
+        macro_f1_passed
+        and critical_recall_passed
+        and better_than_baseline
+    )
+
+    return {
+        "macro_f1_passed": bool(macro_f1_passed),
+        "critical_recall_passed": bool(critical_recall_passed),
+        "better_than_baseline": bool(better_than_baseline),
+        "passed": bool(passed)
+    }
 
 
 def load_data(config):
     """Load and validate the controlled dataset."""
 
-    df = pd.read_csv(DATA_PATH)
+    data_path = PROJECT_ROOT / config["dataset"]["file"]
+    df = pd.read_csv(data_path)
 
     text_column = config["text_column"]
     target_column = config["target_column"]
@@ -101,7 +136,7 @@ def main():
     print("\nCategory distribution:")
     print(class_counts)
 
-    # Create the same cross-validation strategy for both models
+    # Create cross-validation strategy
     cv = StratifiedKFold(
         n_splits=n_splits,
         shuffle=shuffle,
@@ -156,7 +191,7 @@ def main():
         cv=cv
     )
 
-    # Calculate per-category recall
+    # Calculate recall for each category
     categories = sorted(y.unique())
 
     baseline_recall = recall_score(
@@ -196,10 +231,9 @@ def main():
                 "predicted_category": str(predicted)
             })
 
-    # Keep three examples for further error analysis
     error_examples = error_records[:3]
 
-    # Display results
+    # Display evaluation results
     print("\n====================================")
     print("EVALUATION RESULTS")
     print("====================================")
@@ -235,24 +269,16 @@ def main():
             f"Predicted: {error['predicted_category']}"
         )
 
-    # Apply integrated model selection criteria
-    macro_f1_passed = (
-        candidate_scores.mean() >= minimum_macro_f1
+    # Apply quality gate
+    quality_gate = check_quality_gate(
+        candidate_macro_f1=candidate_scores.mean(),
+        critical_recall=critical_recall,
+        baseline_macro_f1=baseline_scores.mean(),
+        minimum_macro_f1=minimum_macro_f1,
+        minimum_critical_recall=minimum_critical_recall
     )
 
-    critical_recall_passed = (
-        critical_recall >= minimum_critical_recall
-    )
-
-    better_than_baseline = (
-        candidate_scores.mean() > baseline_scores.mean()
-    )
-
-    candidate_selected = (
-        macro_f1_passed
-        and critical_recall_passed
-        and better_than_baseline
-    )
+    candidate_selected = quality_gate["passed"]
 
     if candidate_selected:
         decision = "Candidate model selected"
@@ -263,9 +289,21 @@ def main():
     print("MODEL SELECTION")
     print("====================================")
 
-    print(f"Macro F1 threshold passed: {macro_f1_passed}")
-    print(f"Critical recall passed: {critical_recall_passed}")
-    print(f"Better than baseline: {better_than_baseline}")
+    print(
+        f"Macro F1 threshold passed: "
+        f"{quality_gate['macro_f1_passed']}"
+    )
+
+    print(
+        f"Critical recall passed: "
+        f"{quality_gate['critical_recall_passed']}"
+    )
+
+    print(
+        f"Better than baseline: "
+        f"{quality_gate['better_than_baseline']}"
+    )
+
     print(f"Decision: {decision}")
 
     # Experiment information
@@ -321,12 +359,7 @@ def main():
             "total_misclassified_records": len(error_records),
             "examples": error_examples
         },
-        "quality_gate": {
-            "macro_f1_passed": bool(macro_f1_passed),
-            "critical_recall_passed": bool(critical_recall_passed),
-            "better_than_baseline": bool(better_than_baseline),
-            "passed": bool(candidate_selected)
-        },
+        "quality_gate": quality_gate,
         "selection_decision": decision
     }
 
